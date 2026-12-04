@@ -1,11 +1,34 @@
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
+
+import { Helmet } from "react-helmet-async";
+
 import Layout from "./components/Layout";
 import ItemListContainer from "./pages/ItemListContainer";
 import FormularioProducto from "./components/FormularioProducto";
+import Login from "./pages/Login";
+import Registro from "./pages/Registro";
+import Carrito from "./pages/Carrito";
+import Perfil from "./pages/Perfil";
+import { useAuth } from "./context/AuthContext";
+
 import "./App.css";
 
-export default function App() {
+function Inicio() {
   return (
     <Layout>
+      <Helmet>
+        <title>EmiShop | Inicio</title>
+        <meta
+          name="description"
+          content="Encontrá accesorios tecnológicos para equipar tu espacio en EmiShop."
+        />
+      </Helmet>
+
       <section className="presentacion">
         <span className="etiqueta">TECNOLOGÍA PARA TU DÍA A DÍA</span>
         <h1>Tu próximo upgrade empieza acá, en EmiShop.</h1>
@@ -20,5 +43,41 @@ export default function App() {
       <ItemListContainer />
       <FormularioProducto />
     </Layout>
+  );
+}
+
+function RutaProtegida({ children }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <p role="status">Verificando sesión...</p>;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Inicio />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/registro" element={<Registro />} />
+        <Route
+          path="/perfil"
+          element={
+            <RutaProtegida>
+              <Perfil />
+            </RutaProtegida>
+          }
+        />
+        <Route path="/carrito" element={<Carrito />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   );
 }

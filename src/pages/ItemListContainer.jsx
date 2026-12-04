@@ -1,57 +1,144 @@
+
 import { useEffect, useState } from "react";
+import { collection, onSnapshot } from "firebase/firestore";
+
+import { db } from "../firebase/config";
 import Item from "../components/Item";
+import Pagination from "react-bootstrap/Pagination";
+
+const PRODUCTOS_POR_PAGINA = 6;
 
 export default function ItemListContainer() {
   const [productos, setProductos] = useState([]);
+  const [busqueda, setBusqueda] = useState("");
+  const [pagina, setPagina] = useState(1);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const controller = new AbortController();
+    const referenciaProductos = collection(db, "productos");
 
-    async function cargarProductos() {
-      try {
-        const respuesta = await fetch(
-          `${import.meta.env.BASE_URL}productos.json`,
-          { signal: controller.signal }
-        );
+    const cancelarSuscripcion = onSnapshot(
+      referenciaProductos,
+      (snapshot) => {
+        const productosFirebase = snapshot.docs.map((documento) => ({
+          id: documento.id,
+          ...documento.data(),
+        }));
 
-        if (!respuesta.ok) {
-          throw new Error("No se pudieron cargar los productos.");
-        }
-
-        const datos = await respuesta.json();
-        setProductos(datos);
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          setError("Ocurrió un error al cargar el catálogo.");
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setCargando(false);
-        }
+        setProductos(productosFirebase);
+        setCargando(false);
+        setError("");
+      },
+      (error) => {
+        console.error("Error al obtener productos:", error);
+        setError("No se pudieron cargar los productos.");
+        setCargando(false);
       }
-    }
+    );
 
-    cargarProductos();
-
-    return () => controller.abort();
+    return () => cancelarSuscripcion();
   }, []);
+
+  // Búsqueda en tiempo real
+  const productosFiltrados = productos.filter((producto) =>
+    producto.nombre
+      ?.toLocaleLowerCase("es")
+      .includes(busqueda.trim().toLocaleLowerCase("es"))
+  );
+
+  // Calcular paginación
+  const totalPaginas = Math.ceil(
+    productosFiltrados.length / PRODUCTOS_POR_PAGINA
+  );
+
+  const paginaActual = Math.min(pagina, Math.max(totalPaginas, 1));
+
+  const indiceInicial = (paginaActual - 1) * PRODUCTOS_POR_PAGINA;
+
+  const productosVisibles = productosFiltrados.slice(
+    indiceInicial,
+    indiceInicial + PRODUCTOS_POR_PAGINA
+  );
+
+  function cambiarBusqueda(evento) {
+    setBusqueda(evento.target.value);
+    setPagina(1);
+  }
 
   return (
     <section id="productos" className="seccion">
       <h2>Nuestros productos</h2>
       <p>Accesorios para trabajar, jugar y disfrutar.</p>
 
-      {cargando && <p role="status">Cargando productos...</p>}
+      <div className="busqueda-productos">
+        <label htmlFor="buscar-producto">
+          Buscar productos
+        </label>
+
+        <input
+          id="buscar-producto"
+          type="search"
+          placeholder="Escribí el nombre de un producto..."
+          value={busqueda}
+          onChange={cambiarBusqueda}
+        />
+      </div>
+
+      {cargando && (
+        <p role="status">Cargando productos...</p>
+      )}
+
       {error && <p role="alert">{error}</p>}
 
-      {!cargando && !error && (
-        <div className="catalogo">
-          {productos.map((producto) => (
-            <Item key={producto.id} producto={producto} />
-          ))}
-        </div>
+      {!cargando && !error && productosFiltrados.length === 0 && (
+        <p>
+          {busqueda
+            ? "No encontramos productos con esa búsqueda."
+            : "Todavía no hay productos disponibles."}
+        </p>
+      )}
+
+      {!cargando && !error && productosFiltrados.length > 0 && (
+        <>
+          <div className="catalogo">
+            {productosVisibles.map((producto) => (
+              <Item key={producto.id} producto={producto} />
+            ))}
+          </div>
+
+          {totalPaginas > 1 && (
+            <nav className="paginacion" aria-label="Paginación de productos">
+              <Pagination className="mb-0">
+                <Pagination.Prev
+                  aria-label="Página anterior"
+                  disabled={paginaActual === 1}
+                  onClick={() => setPagina(paginaActual - 1)}
+                />
+
+                {Array.from(
+                  { length: totalPaginas },
+                  (_, indice) => indice + 1
+                ).map((numero) => (
+                  <Pagination.Item
+                    key={numero}
+                    active={paginaActual === numero}
+                    onClick={() => setPagina(numero)}
+                    aria-label={`Ir a la página ${numero}`}
+                  >
+                    {numero}
+                  </Pagination.Item>
+                ))}
+
+                <Pagination.Next
+                  aria-label="Página siguiente"
+                  disabled={paginaActual === totalPaginas}
+                  onClick={() => setPagina(paginaActual + 1)}
+                />
+              </Pagination>
+            </nav>
+          )}
+        </>
       )}
     </section>
   );

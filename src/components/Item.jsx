@@ -1,23 +1,322 @@
+
+import { useState } from "react";
+import {
+  deleteDoc,
+  doc,
+  updateDoc
+} from "firebase/firestore";
+
+import { db } from "../firebase/config";
+import { useAuth } from "../context/AuthContext";
+import { useCarrito } from "../context/CarritoContext";
+
+
 export default function Item({ producto }) {
+  const { user } = useAuth();
+  const { items, addToCart } = useCarrito();
+
+const [mensajeCarrito, setMensajeCarrito] = useState("");
+
+const cantidadEnCarrito =
+  items.find((item) => item.id === producto.id)?.cantidad || 0;
+
+const stockDisponible = Number(producto.stock ?? 0);
+
+const puedeAgregar = cantidadEnCarrito < stockDisponible;
+
+  const [modal, setModal] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+
+  const [datos, setDatos] = useState({
+    nombre: "",
+    precio: "",
+    stock: "",
+    emoji: "📦",
+  });
+
   const precioFormateado = new Intl.NumberFormat("es-AR", {
     style: "currency",
     currency: "ARS",
     maximumFractionDigits: 0,
   }).format(producto.precio);
 
-  return (
-    <article className="tarjeta-producto">
-      <div className="producto-visual">
-        <span role="img" aria-label={producto.nombre}>
-          {producto.emoji}
-        </span>
-      </div>
+  function abrirEdicion() {
+    setDatos({
+      nombre: producto.nombre || "",
+      precio: String(producto.precio ?? ""),
+      stock: String(producto.stock ?? ""),
+      emoji: producto.emoji || "📦",
+    });
 
-      <div className="producto-info">
-        <h3>{producto.nombre}</h3>
-        <p className="precio">{precioFormateado}</p>
-        <p>Stock disponible: {producto.stock}</p>
-      </div>
-    </article>
+    setError("");
+    setModal("editar");
+  }
+
+  function agregarAlCarrito() {
+  if (!puedeAgregar) {
+    setMensajeCarrito("No hay más unidades disponibles.");
+    return;
+  }
+
+  addToCart(producto);
+  setMensajeCarrito("¡Producto agregado al carrito!");
+  }
+
+  function cambiarCampo(evento) {
+    const { name, value } = evento.target;
+
+    setDatos((anterior) => ({
+      ...anterior,
+      [name]: value,
+    }));
+  }
+
+  async function guardarCambios(evento) {
+    evento.preventDefault();
+    setError("");
+
+    const precio = Number(datos.precio);
+    const stock = Number(datos.stock);
+
+    if (!datos.nombre.trim()) {
+      setError("Ingresá el nombre del producto.");
+      return;
+    }
+
+    if (!Number.isFinite(precio) || precio < 0) {
+      setError("Ingresá un precio válido.");
+      return;
+    }
+
+    if (!Number.isInteger(stock) || stock < 0) {
+      setError("Ingresá un stock válido.");
+      return;
+    }
+
+    setGuardando(true);
+
+    try {
+      const referencia = doc(db, "productos", producto.id);
+
+      await updateDoc(referencia, {
+        nombre: datos.nombre.trim(),
+        precio,
+        stock,
+        emoji: datos.emoji.trim() || "📦",
+      });
+
+      setModal(null);
+    } catch (error) {
+      console.error("Error al editar producto:", error);
+      setError("No se pudo actualizar el producto.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function eliminarProducto() {
+    setGuardando(true);
+    setError("");
+
+    try {
+      const referencia = doc(db, "productos", producto.id);
+
+      await deleteDoc(referencia);
+
+      setModal(null);
+    } catch (error) {
+      console.error("Error al eliminar producto:", error);
+      setError("No se pudo eliminar el producto.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <>
+      <article className="tarjeta-producto">
+        <div className="producto-visual">
+          {producto.urlImagen ? (
+            <img
+              src={producto.urlImagen}
+              alt={producto.nombre}
+            />
+          ) : (
+            <span role="img" aria-label={producto.nombre}>
+              {producto.emoji || "📦"}
+            </span>
+          )}
+        </div>
+
+        <div className="producto-info">
+          <h3>{producto.nombre}</h3>
+
+          <p className="precio">{precioFormateado}</p>
+
+          <p>Stock disponible: {producto.stock}</p>
+          <button
+  type="button"
+  className="boton"
+  onClick={agregarAlCarrito}
+  disabled={!puedeAgregar}
+>
+  {puedeAgregar ? "Agregar al carrito" : "Sin stock disponible"}
+</button>
+
+{mensajeCarrito && (
+  <p role="status">{mensajeCarrito}</p>
+)}
+
+          {user && (
+            <div className="acciones-producto">
+              <button
+                type="button"
+                className="boton"
+                onClick={abrirEdicion}
+              >
+                Editar
+              </button>
+
+              <button
+                type="button"
+                className="boton boton-peligro"
+                onClick={() => {
+                  setError("");
+                  setModal("eliminar");
+                }}
+              >
+                Eliminar
+              </button>
+            </div>
+          )}
+        </div>
+      </article>
+
+      {modal && (
+        <div
+          className="modal-overlay"
+          onClick={(evento) => {
+            if (evento.target === evento.currentTarget && !guardando) {
+              setModal(null);
+            }
+          }}
+        >
+          <div
+            className="modal-producto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal"
+          >
+            {modal === "editar" ? (
+              <>
+                <h2 id="titulo-modal">Editar producto</h2>
+
+                <form onSubmit={guardarCambios}>
+                  <label>
+                    Nombre
+                    <input
+                      name="nombre"
+                      value={datos.nombre}
+                      onChange={cambiarCampo}
+                      required
+                    />
+                  </label>
+
+                  <label>
+                    Precio
+                    <input
+                      name="precio"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={datos.precio}
+                      onChange={cambiarCampo}
+                      required
+                    />
+                  </label>
+
+                  <label>
+                    Stock
+                    <input
+                      name="stock"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={datos.stock}
+                      onChange={cambiarCampo}
+                      required
+                    />
+                  </label>
+
+                  <label>
+                    Emoji
+                    <input
+                      name="emoji"
+                      value={datos.emoji}
+                      onChange={cambiarCampo}
+                    />
+                  </label>
+
+                  {error && <p className="mensaje-error">{error}</p>}
+
+                  <div className="modal-acciones">
+                    <button
+                      type="button"
+                      className="boton-secundario"
+                      onClick={() => setModal(null)}
+                      disabled={guardando}
+                    >
+                      Cancelar
+                    </button>
+
+                    <button
+                      type="submit"
+                      className="boton"
+                      disabled={guardando}
+                    >
+                      {guardando ? "Guardando..." : "Guardar cambios"}
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
+                <h2 id="titulo-modal">Eliminar producto</h2>
+
+                <p>
+                  ¿Estás seguro de que querés eliminar
+                  <strong> {producto.nombre}</strong>?
+                </p>
+
+                <p>Esta acción no se puede deshacer.</p>
+
+                {error && <p className="mensaje-error">{error}</p>}
+
+                <div className="modal-acciones">
+                  <button
+                    type="button"
+                    className="boton-secundario"
+                    onClick={() => setModal(null)}
+                    disabled={guardando}
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="button"
+                    className="boton boton-peligro"
+                    onClick={eliminarProducto}
+                    disabled={guardando}
+                  >
+                    {guardando ? "Eliminando..." : "Sí, eliminar"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
