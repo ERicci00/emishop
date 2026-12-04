@@ -12,7 +12,7 @@ import { useCarrito } from "../context/CarritoContext";
 
 
 export default function Item({ producto }) {
-  const { user } = useAuth();
+  const { isAdmin } = useAuth();
   const { items, addToCart } = useCarrito();
 
 const [mensajeCarrito, setMensajeCarrito] = useState("");
@@ -168,7 +168,7 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
   <p role="status">{mensajeCarrito}</p>
 )}
 
-          {user && (
+          {isAdmin && (
             <div className="acciones-producto">
               <button
                 type="button"

@@ -24,13 +24,18 @@ serverTimestamp
 import { auth, db } from "../firebase/config";
 
 const AuthContext = createContext(null);
-const ADMIN_UID = "F1ZiHVmX8whPbccsbEjXT6hDjRI3";
+
+const ADMIN_UIDS = [
+"F1ZiHVmX8whPbccsbEjXT6hDjRI3"
+];
+
 export function AuthProvider({ children }) {
 
 const [user, setUser] = useState(null);
 const [profile, setProfile] = useState(null);
 const [loading, setLoading] = useState(true);
-const isAdmin = user?.uid === ADMIN_UID;
+
+const isAdmin = ADMIN_UIDS.includes(user?.uid ?? "");
   // Detectar si hay una sesión iniciada
 useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
