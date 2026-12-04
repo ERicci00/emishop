@@ -73,7 +73,7 @@ const BotonLogin = styled(Link)`
 
 export default function Header() {
 const { totalItems } = useCarrito();
-const { user, profile } = useAuth();
+const { user, profile, isAdmin } = useAuth();
 
 const nombre =
     profile?.nombre ||
@@ -99,10 +99,12 @@ return (
         Productos
         </a>
 
+        {isAdmin && (
         <a href="/#formulario">
         <FiPlusCircle aria-hidden="true" />
         Agregar producto
         </a>
+        )}
 
         <a href="/#equipo">
         <FiUsers aria-hidden="true" />
