@@ -1,7 +1,10 @@
 
 import { useRef, useState } from "react";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { Link } from "react-router-dom";
+import {
+  addDoc,
+  collection,
+  serverTimestamp
+} from "firebase/firestore";
 
 import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
@@ -14,7 +17,7 @@ const valoresIniciales = {
 };
 
 export default function FormularioProducto() {
-  const { user } = useAuth();
+  const { isAdmin } = useAuth();
 
   const [datos, setDatos] = useState(valoresIniciales);
   const [imagen, setImagen] = useState(null);
@@ -82,7 +85,6 @@ export default function FormularioProducto() {
     try {
       let imagenSubida = "";
 
-      // Subir imagen a ImgBB si se seleccionó una
       if (imagen) {
         setMensaje("Subiendo imagen a ImgBB...");
 
@@ -106,7 +108,6 @@ export default function FormularioProducto() {
         imagenSubida = resultado.data.url;
       }
 
-      // Crear producto en Firestore
       const nuevoProducto = {
         nombre: datos.nombre.trim(),
         precio,
@@ -133,7 +134,7 @@ export default function FormularioProducto() {
       console.error("Error al guardar el producto:", error);
 
       if (error.code === "permission-denied") {
-        setError("No tenés permisos. Verificá que hayas iniciado sesión.");
+        setError("No tenés permisos para agregar productos.");
       } else {
         setError(error.message || "No se pudo guardar el producto.");
       }
@@ -144,17 +145,9 @@ export default function FormularioProducto() {
     }
   }
 
-  // Solo los usuarios autenticados pueden agregar productos
-  if (!user) {
-    return (
-      <section id="formulario" className="seccion">
-        <h2>Agregar producto</h2>
-        <p>Para administrar el catálogo necesitás iniciar sesión.</p>
-        <Link className="boton" to="/login">
-          Iniciar sesión
-        </Link>
-      </section>
-    );
+  // Solamente el administrador puede ver y utilizar el formulario
+  if (!isAdmin) {
+    return null;
   }
 
   return (
@@ -266,7 +259,7 @@ export default function FormularioProducto() {
 
         {urlImagen && (
           <div className="resultado-imagen">
-            <img src={urlImagen} alt={datos.nombre || "Imagen subida"} />
+            <img src={urlImagen} alt="Imagen del producto subido" />
             <a href={urlImagen} target="_blank" rel="noreferrer">
               Ver imagen subida
             </a>
