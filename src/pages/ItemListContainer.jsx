@@ -21,6 +21,7 @@ export default function ItemListContainer({ soloOfertas = false }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    setProductos([]);
     setCargando(true);
     setError("");
 
@@ -39,11 +40,16 @@ export default function ItemListContainer({ soloOfertas = false }) {
         }));
 
         setProductos(productosFirebase);
+        setError("");
         setCargando(false);
       },
-      (error) => {
-        console.error("Error al obtener productos:", error);
-        setError("No se pudieron cargar los productos.");
+      (errorFirebase) => {
+        console.error("Error al obtener productos:", errorFirebase);
+
+        setProductos([]);
+        setError(
+          "No se pudieron cargar los productos. Verificá tu conexión e intentá nuevamente."
+        );
         setCargando(false);
       }
     );
@@ -87,23 +93,33 @@ export default function ItemListContainer({ soloOfertas = false }) {
           : "Explorá nuestro catálogo completo."}
       </p>
 
-      <div className="busqueda-productos">
-        <label htmlFor="buscar-producto">
-          Buscar productos
-        </label>
+      {!cargando && !error && (
+        <div className="busqueda-productos">
+          <label htmlFor="buscar-producto">
+            Buscar productos
+          </label>
 
-        <input
-          id="buscar-producto"
-          type="search"
-          placeholder="Escribí el nombre de un producto..."
-          value={busqueda}
-          onChange={cambiarBusqueda}
-        />
-      </div>
+          <input
+            id="buscar-producto"
+            type="search"
+            placeholder="Escribí el nombre de un producto..."
+            value={busqueda}
+            onChange={cambiarBusqueda}
+          />
+        </div>
+      )}
 
-      {cargando && <p role="status">Cargando productos...</p>}
+      {cargando && (
+        <p role="status" aria-live="polite">
+          Cargando productos...
+        </p>
+      )}
 
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="mensaje-error">
+          {error}
+        </p>
+      )}
 
       {!cargando && !error && productosFiltrados.length === 0 && (
         <p>
