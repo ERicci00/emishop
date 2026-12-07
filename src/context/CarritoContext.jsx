@@ -1,10 +1,34 @@
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const CarritoContext = createContext(null);
 
+const obtenerCarritoGuardado = () => {
+try {
+    const carritoGuardado = localStorage.getItem("emishop-carrito");
+
+    if (!carritoGuardado) return [];
+
+    const carrito = JSON.parse(carritoGuardado);
+
+    return Array.isArray(carrito) ? carrito : [];
+} catch (error) {
+    console.error("Error al recuperar el carrito:", error);
+    return [];
+}
+};
+
 export function CarritoProvider({ children }) {
-const [items, setItems] = useState([]);
+const [items, setItems] = useState(obtenerCarritoGuardado);
+
+  // Guardar automáticamente el carrito cada vez que cambia
+useEffect(() => {
+    try {
+    localStorage.setItem("emishop-carrito", JSON.stringify(items));
+    } catch (error) {
+    console.error("Error al guardar el carrito:", error);
+    }
+}, [items]);
 
   // Agregar un producto o aumentar su cantidad
 const addToCart = (producto) => {
