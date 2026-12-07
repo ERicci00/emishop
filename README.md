@@ -127,8 +127,8 @@ La aplicación utiliza las siguientes colecciones:
 | Campo | Tipo |
 |---|---|
 | nombre | String |
-| precio | Number |
-| stock | Number |
+| precio | INT64 |
+| stock | INT64 |
 | emoji | String |
 | oferta | Boolean |
 | urlImagen | String (opcional) |
@@ -139,7 +139,7 @@ La aplicación utiliza las siguientes colecciones:
 | Campo | Tipo |
 |---|---|
 | codigo | String |
-| porcentaje | Number |
+| porcentaje | INT64 |
 | creadoEn | Timestamp |
 
 ### usuarios
