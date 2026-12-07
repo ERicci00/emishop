@@ -10,19 +10,30 @@ import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
 import { useCarrito } from "../context/CarritoContext";
 
+function imagenValida(valor) {
+  if (!valor.trim()) return true;
+
+  if (valor.startsWith("/")) return true;
+
+  try {
+    const url = new URL(valor);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 export default function Item({ producto }) {
   const { isAdmin } = useAuth();
   const { items, addToCart } = useCarrito();
 
-const [mensajeCarrito, setMensajeCarrito] = useState("");
+  const [mensajeCarrito, setMensajeCarrito] = useState("");
 
-const cantidadEnCarrito =
-  items.find((item) => item.id === producto.id)?.cantidad || 0;
+  const cantidadEnCarrito =
+    items.find((item) => item.id === producto.id)?.cantidad || 0;
 
-const stockDisponible = Number(producto.stock ?? 0);
-
-const puedeAgregar = cantidadEnCarrito < stockDisponible;
+  const stockDisponible = Number(producto.stock ?? 0);
+  const puedeAgregar = cantidadEnCarrito < stockDisponible;
 
   const [modal, setModal] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -33,6 +44,8 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
     precio: "",
     stock: "",
     emoji: "📦",
+    oferta: false,
+    urlImagen: "",
   });
 
   const precioFormateado = new Intl.NumberFormat("es-AR", {
@@ -47,6 +60,8 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
       precio: String(producto.precio ?? ""),
       stock: String(producto.stock ?? ""),
       emoji: producto.emoji || "📦",
+      oferta: producto.oferta === true,
+      urlImagen: producto.urlImagen || "",
     });
 
     setError("");
@@ -54,21 +69,21 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
   }
 
   function agregarAlCarrito() {
-  if (!puedeAgregar) {
-    setMensajeCarrito("No hay más unidades disponibles.");
-    return;
-  }
+    if (!puedeAgregar) {
+      setMensajeCarrito("No hay más unidades disponibles.");
+      return;
+    }
 
-  addToCart(producto);
-  setMensajeCarrito("¡Producto agregado al carrito!");
+    addToCart(producto);
+    setMensajeCarrito("¡Producto agregado al carrito!");
   }
 
   function cambiarCampo(evento) {
-    const { name, value } = evento.target;
+    const { name, value, type, checked } = evento.target;
 
     setDatos((anterior) => ({
       ...anterior,
-      [name]: value,
+      [name]: type === "checkbox" ? checked : value,
     }));
   }
 
@@ -84,13 +99,18 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
       return;
     }
 
-    if (!Number.isFinite(precio) || precio < 0) {
-      setError("Ingresá un precio válido.");
+    if (!Number.isFinite(precio) || precio <= 0) {
+      setError("El precio debe ser mayor que cero.");
       return;
     }
 
     if (!Number.isInteger(stock) || stock < 0) {
-      setError("Ingresá un stock válido.");
+      setError("El stock debe ser un número entero mayor o igual a cero.");
+      return;
+    }
+
+    if (!imagenValida(datos.urlImagen)) {
+      setError("Ingresá una URL válida o una ruta local de imagen.");
       return;
     }
 
@@ -104,12 +124,18 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
         precio,
         stock,
         emoji: datos.emoji.trim() || "📦",
+        oferta: datos.oferta,
+        urlImagen: datos.urlImagen.trim(),
       });
 
       setModal(null);
     } catch (error) {
       console.error("Error al editar producto:", error);
-      setError("No se pudo actualizar el producto.");
+      setError(
+        error.code === "permission-denied"
+          ? "No tenés permisos para editar este producto."
+          : "No se pudo actualizar el producto."
+      );
     } finally {
       setGuardando(false);
     }
@@ -123,7 +149,6 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
       const referencia = doc(db, "productos", producto.id);
 
       await deleteDoc(referencia);
-
       setModal(null);
     } catch (error) {
       console.error("Error al eliminar producto:", error);
@@ -155,18 +180,19 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
           <p className="precio">{precioFormateado}</p>
 
           <p>Stock disponible: {producto.stock}</p>
-          <button
-  type="button"
-  className="boton"
-  onClick={agregarAlCarrito}
-  disabled={!puedeAgregar}
->
-  {puedeAgregar ? "Agregar al carrito" : "Sin stock disponible"}
-</button>
 
-{mensajeCarrito && (
-  <p role="status">{mensajeCarrito}</p>
-)}
+          <button
+            type="button"
+            className="boton"
+            onClick={agregarAlCarrito}
+            disabled={!puedeAgregar}
+          >
+            {puedeAgregar ? "Agregar al carrito" : "Sin stock disponible"}
+          </button>
+
+          {mensajeCarrito && (
+            <p role="status">{mensajeCarrito}</p>
+          )}
 
           {isAdmin && (
             <div className="acciones-producto">
@@ -228,7 +254,7 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
                     <input
                       name="precio"
                       type="number"
-                      min="0"
+                      min="0.01"
                       step="0.01"
                       value={datos.precio}
                       onChange={cambiarCampo}
@@ -258,7 +284,32 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
                     />
                   </label>
 
-                  {error && <p className="mensaje-error">{error}</p>}
+                  <label>
+                    URL de la imagen
+                    <input
+                      name="urlImagen"
+                      type="text"
+                      value={datos.urlImagen}
+                      onChange={cambiarCampo}
+                      placeholder="https://... o /images/monitor.jpeg"
+                    />
+                  </label>
+
+                  <label>
+                    <input
+                      name="oferta"
+                      type="checkbox"
+                      checked={datos.oferta}
+                      onChange={cambiarCampo}
+                    />
+                    Mostrar en productos en oferta
+                  </label>
+
+                  {error && (
+                    <p className="mensaje-error" role="alert">
+                      {error}
+                    </p>
+                  )}
 
                   <div className="modal-acciones">
                     <button
@@ -291,7 +342,11 @@ const puedeAgregar = cantidadEnCarrito < stockDisponible;
 
                 <p>Esta acción no se puede deshacer.</p>
 
-                {error && <p className="mensaje-error">{error}</p>}
+                {error && (
+                  <p className="mensaje-error" role="alert">
+                    {error}
+                  </p>
+                )}
 
                 <div className="modal-acciones">
                   <button

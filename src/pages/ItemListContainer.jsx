@@ -1,6 +1,11 @@
 
 import { useEffect, useState } from "react";
-import { collection, onSnapshot } from "firebase/firestore";
+import {
+  collection,
+  onSnapshot,
+  query,
+  where
+} from "firebase/firestore";
 
 import { db } from "../firebase/config";
 import Item from "../components/Item";
@@ -8,7 +13,7 @@ import Pagination from "react-bootstrap/Pagination";
 
 const PRODUCTOS_POR_PAGINA = 6;
 
-export default function ItemListContainer() {
+export default function ItemListContainer({ soloOfertas = false }) {
   const [productos, setProductos] = useState([]);
   const [busqueda, setBusqueda] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -16,10 +21,17 @@ export default function ItemListContainer() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    setCargando(true);
+    setError("");
+
     const referenciaProductos = collection(db, "productos");
 
+    const consulta = soloOfertas
+      ? query(referenciaProductos, where("oferta", "==", true))
+      : referenciaProductos;
+
     const cancelarSuscripcion = onSnapshot(
-      referenciaProductos,
+      consulta,
       (snapshot) => {
         const productosFirebase = snapshot.docs.map((documento) => ({
           id: documento.id,
@@ -28,7 +40,6 @@ export default function ItemListContainer() {
 
         setProductos(productosFirebase);
         setCargando(false);
-        setError("");
       },
       (error) => {
         console.error("Error al obtener productos:", error);
@@ -38,16 +49,14 @@ export default function ItemListContainer() {
     );
 
     return () => cancelarSuscripcion();
-  }, []);
+  }, [soloOfertas]);
 
-  // Búsqueda en tiempo real
   const productosFiltrados = productos.filter((producto) =>
     producto.nombre
       ?.toLocaleLowerCase("es")
       .includes(busqueda.trim().toLocaleLowerCase("es"))
   );
 
-  // Calcular paginación
   const totalPaginas = Math.ceil(
     productosFiltrados.length / PRODUCTOS_POR_PAGINA
   );
@@ -68,8 +77,15 @@ export default function ItemListContainer() {
 
   return (
     <section id="productos" className="seccion">
-      <h2>Nuestros productos</h2>
-      <p>Accesorios para trabajar, jugar y disfrutar.</p>
+      <h2>
+        {soloOfertas ? "Productos en oferta" : "Todos los productos"}
+      </h2>
+
+      <p>
+        {soloOfertas
+          ? "Aprovechá nuestras ofertas disponibles."
+          : "Explorá nuestro catálogo completo."}
+      </p>
 
       <div className="busqueda-productos">
         <label htmlFor="buscar-producto">
@@ -85,17 +101,17 @@ export default function ItemListContainer() {
         />
       </div>
 
-      {cargando && (
-        <p role="status">Cargando productos...</p>
-      )}
+      {cargando && <p role="status">Cargando productos...</p>}
 
       {error && <p role="alert">{error}</p>}
 
       {!cargando && !error && productosFiltrados.length === 0 && (
         <p>
-          {busqueda
-            ? "No encontramos productos con esa búsqueda."
-            : "Todavía no hay productos disponibles."}
+          {soloOfertas
+            ? "Actualmente no hay productos en oferta."
+            : busqueda
+              ? "No encontramos productos con esa búsqueda."
+              : "Todavía no hay productos disponibles."}
         </p>
       )}
 
@@ -108,7 +124,10 @@ export default function ItemListContainer() {
           </div>
 
           {totalPaginas > 1 && (
-            <nav className="paginacion" aria-label="Paginación de productos">
+            <nav
+              className="paginacion"
+              aria-label="Paginación de productos"
+            >
               <Pagination className="mb-0">
                 <Pagination.Prev
                   aria-label="Página anterior"
@@ -124,7 +143,6 @@ export default function ItemListContainer() {
                     key={numero}
                     active={paginaActual === numero}
                     onClick={() => setPagina(numero)}
-                    aria-label={`Ir a la página ${numero}`}
                   >
                     {numero}
                   </Pagination.Item>

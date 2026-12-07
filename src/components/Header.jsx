@@ -7,6 +7,7 @@ FiHome,
 FiGrid,
 FiPlusCircle,
 FiUsers,
+FiTag,
 FiShoppingCart,
 FiUser,
 FiLogIn
@@ -94,16 +95,23 @@ return (
         Inicio
         </Link>
 
-        <a href="/#productos">
+        <Link to="/productos">
         <FiGrid aria-hidden="true" />
         Productos
-        </a>
+        </Link>
 
         {isAdmin && (
         <a href="/#formulario">
         <FiPlusCircle aria-hidden="true" />
         Agregar producto
         </a>
+        )}
+        
+        {isAdmin && (
+        <Link to="/admin/cupones">
+        <FiTag aria-hidden="true" />
+        Gestionar cupones
+        </Link>
         )}
 
         <a href="/#equipo">

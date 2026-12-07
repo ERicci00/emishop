@@ -557,3 +557,48 @@
 .header nav > a svg {
   flex-shrink: 0;
 }
+
+
+.gestion-cupones {
+  max-width: 850px;
+  margin: 0 auto;
+}
+
+.lista-cupones {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.tarjeta-cupon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 20px;
+  border-radius: 12px;
+  background: white;
+  color: #182238;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+}
+
+.tarjeta-cupon h3 {
+  margin-bottom: 6px;
+}
+
+.tarjeta-cupon p {
+  margin-bottom: 0;
+}
+
+@media (max-width: 480px) {
+  .tarjeta-cupon {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .tarjeta-cupon button {
+    width: 100%;
+  }
+}

@@ -1,5 +1,5 @@
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   addDoc,
   collection,
@@ -14,27 +14,37 @@ const valoresIniciales = {
   precio: "",
   stock: "",
   emoji: "📦",
+  oferta: false,
+  urlImagen: "",
 };
+
+function imagenValida(valor) {
+  if (!valor.trim()) return true;
+
+  if (valor.startsWith("/")) return true;
+
+  try {
+    const url = new URL(valor);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 export default function FormularioProducto() {
   const { isAdmin } = useAuth();
 
   const [datos, setDatos] = useState(valoresIniciales);
-  const [imagen, setImagen] = useState(null);
-  const [apiKey, setApiKey] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
-  const [urlImagen, setUrlImagen] = useState("");
-
-  const inputImagen = useRef(null);
 
   function cambiarCampo(evento) {
-    const { name, value } = evento.target;
+    const { name, value, type, checked } = evento.target;
 
     setDatos((anteriores) => ({
       ...anteriores,
-      [name]: value,
+      [name]: type === "checkbox" ? checked : value,
     }));
   }
 
@@ -43,7 +53,6 @@ export default function FormularioProducto() {
 
     setMensaje("");
     setError("");
-    setUrlImagen("");
 
     const precio = Number(datos.precio);
     const stock = Number(datos.stock);
@@ -53,8 +62,8 @@ export default function FormularioProducto() {
       return;
     }
 
-    if (!Number.isFinite(precio) || precio < 0) {
-      setError("Ingresá un precio válido.");
+    if (!Number.isFinite(precio) || precio <= 0) {
+      setError("El precio debe ser mayor que cero.");
       return;
     }
 
@@ -63,89 +72,44 @@ export default function FormularioProducto() {
       return;
     }
 
-    if (imagen) {
-      if (!apiKey.trim()) {
-        setError("Ingresá tu clave de ImgBB para subir la imagen.");
-        return;
-      }
-
-      if (!["image/jpeg", "image/png", "image/webp"].includes(imagen.type)) {
-        setError("Seleccioná una imagen JPG, PNG o WebP.");
-        return;
-      }
-
-      if (imagen.size > 5 * 1024 * 1024) {
-        setError("La imagen debe pesar como máximo 5 MB.");
-        return;
-      }
+    if (!imagenValida(datos.urlImagen)) {
+      setError("Ingresá una URL válida o una ruta local de imagen.");
+      return;
     }
 
     setEnviando(true);
 
     try {
-      let imagenSubida = "";
-
-      if (imagen) {
-        setMensaje("Subiendo imagen a ImgBB...");
-
-        const formularioImagen = new FormData();
-        formularioImagen.append("image", imagen);
-
-        const respuesta = await fetch(
-          `https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey.trim())}`,
-          {
-            method: "POST",
-            body: formularioImagen,
-          }
-        );
-
-        const resultado = await respuesta.json();
-
-        if (!respuesta.ok || !resultado.success || !resultado.data?.url) {
-          throw new Error("No se pudo subir la imagen a ImgBB.");
-        }
-
-        imagenSubida = resultado.data.url;
-      }
-
       const nuevoProducto = {
         nombre: datos.nombre.trim(),
         precio,
         stock,
         emoji: datos.emoji.trim() || "📦",
+        oferta: datos.oferta,
         creadoEn: serverTimestamp(),
       };
 
-      if (imagenSubida) {
-        nuevoProducto.urlImagen = imagenSubida;
+      if (datos.urlImagen.trim()) {
+        nuevoProducto.urlImagen = datos.urlImagen.trim();
       }
 
       await addDoc(collection(db, "productos"), nuevoProducto);
 
       setMensaje("¡Producto agregado correctamente a EmiShop!");
-      setUrlImagen(imagenSubida);
       setDatos(valoresIniciales);
-      setImagen(null);
-
-      if (inputImagen.current) {
-        inputImagen.current.value = "";
-      }
     } catch (error) {
       console.error("Error al guardar el producto:", error);
 
       if (error.code === "permission-denied") {
         setError("No tenés permisos para agregar productos.");
       } else {
-        setError(error.message || "No se pudo guardar el producto.");
+        setError("No se pudo guardar el producto. Intentá nuevamente.");
       }
-
-      setMensaje("");
     } finally {
       setEnviando(false);
     }
   }
 
-  // Solamente el administrador puede ver y utilizar el formulario
   if (!isAdmin) {
     return null;
   }
@@ -176,7 +140,7 @@ export default function FormularioProducto() {
                 id="producto-precio"
                 name="precio"
                 type="number"
-                min="0"
+                min="0.01"
                 step="0.01"
                 value={datos.precio}
                 onChange={cambiarCampo}
@@ -210,36 +174,31 @@ export default function FormularioProducto() {
             </label>
           </div>
 
-          <label htmlFor="producto-imagen">
-            Imagen del producto (opcional)
+          <label htmlFor="producto-oferta">
             <input
-              ref={inputImagen}
-              id="producto-imagen"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(evento) => {
-                setImagen(evento.target.files?.[0] ?? null);
-                setUrlImagen("");
-              }}
+              id="producto-oferta"
+              name="oferta"
+              type="checkbox"
+              checked={datos.oferta}
+              onChange={cambiarCampo}
             />
+            Mostrar en productos en oferta
           </label>
 
-          <p className="ayuda">JPG, PNG o WebP. Máximo 5 MB.</p>
-
-          <label htmlFor="imgbb-clave">
-            Clave API de ImgBB
+          <label htmlFor="producto-imagen">
+            URL de la imagen (opcional)
             <input
-              id="imgbb-clave"
-              type="password"
-              value={apiKey}
-              onChange={(evento) => setApiKey(evento.target.value)}
-              autoComplete="off"
-              placeholder="Ingresá tu clave si vas a subir una imagen"
+              id="producto-imagen"
+              name="urlImagen"
+              type="text"
+              value={datos.urlImagen}
+              onChange={cambiarCampo}
+              placeholder="https://... o /images/monitor.jpeg"
             />
           </label>
 
           <p className="ayuda">
-            La imagen se sube a ImgBB antes de guardar el producto.
+            Podés ingresar una URL de internet o una ruta local dentro de public.
           </p>
 
           <button className="boton" type="submit" disabled={enviando}>
@@ -247,23 +206,16 @@ export default function FormularioProducto() {
           </button>
         </fieldset>
 
-        <div aria-live="polite">
-          {mensaje && <p className="mensaje-exito">{mensaje}</p>}
-        </div>
-
-        {error && (
-          <p role="alert" className="mensaje-error">
-            {error}
+        {mensaje && (
+          <p className="mensaje-exito" role="status">
+            {mensaje}
           </p>
         )}
 
-        {urlImagen && (
-          <div className="resultado-imagen">
-            <img src={urlImagen} alt="Imagen del producto subido" />
-            <a href={urlImagen} target="_blank" rel="noreferrer">
-              Ver imagen subida
-            </a>
-          </div>
+        {error && (
+          <p className="mensaje-error" role="alert">
+            {error}
+          </p>
         )}
       </form>
     </section>
