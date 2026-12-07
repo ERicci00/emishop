@@ -1,6 +1,6 @@
 # EmiShop
 
-EmiShop es una tienda online de productos tecnológicos desarrollada con React, Vite y Firebase como proyecto final de Talento Lab.
+EmiShop es una tienda online de productos tecnológicos desarrollada con React, Vite y Firebase como proyecto final de Talento Tech.
 
 La aplicación permite consultar un catálogo de productos, visualizar ofertas, registrarse, iniciar sesión, administrar productos, gestionar cupones de descuento y utilizar un carrito de compras.
 
