@@ -19,6 +19,7 @@ const valoresIniciales = {
   urlImagen: "",
 };
 
+// Validar URL de imagen o ruta local
 function imagenValida(valor) {
   if (!valor.trim()) return true;
 
@@ -26,7 +27,11 @@ function imagenValida(valor) {
 
   try {
     const url = new URL(valor);
-    return url.protocol === "http:" || url.protocol === "https:";
+
+    return (
+      url.protocol === "http:" ||
+      url.protocol === "https:"
+    );
   } catch {
     return false;
   }
@@ -56,38 +61,47 @@ export default function FormularioProducto() {
     setError("");
 
     const precio = Number(datos.precio);
-    const precioAnterior = Number(datos.precioAnterior);
     const stock = Number(datos.stock);
+    const precioAnterior = Number(datos.precioAnterior);
 
+    // Validar nombre
     if (!datos.nombre.trim()) {
       setError("Ingresá el nombre del producto.");
       return;
     }
 
+    // Validar precio actual
     if (!Number.isFinite(precio) || precio <= 0) {
       setError("El precio debe ser mayor que cero.");
       return;
     }
 
+    // Validar precio anterior en productos con oferta
     if (datos.oferta) {
-  if (
-    !Number.isFinite(precioAnterior) ||
-    precioAnterior <= precio
-  ) {
-    setError(
-      "El precio anterior debe ser mayor que el precio actual."
-    );
-    return;
-  }
-}
+      if (
+        !Number.isFinite(precioAnterior) ||
+        precioAnterior <= precio
+      ) {
+        setError(
+          "El precio anterior debe ser mayor que el precio actual."
+        );
+        return;
+      }
+    }
 
+    // Validar stock
     if (!Number.isInteger(stock) || stock < 0) {
-      setError("El stock debe ser un número entero mayor o igual a cero.");
+      setError(
+        "El stock debe ser un número entero mayor o igual a cero."
+      );
       return;
     }
 
+    // Validar URL de imagen
     if (!imagenValida(datos.urlImagen)) {
-      setError("Ingresá una URL válida o una ruta local de imagen.");
+      setError(
+        "Ingresá una URL válida o una ruta local de imagen."
+      );
       return;
     }
 
@@ -104,27 +118,41 @@ export default function FormularioProducto() {
         creadoEn: serverTimestamp(),
       };
 
+      // Guardar URL únicamente si se ingresó una imagen
       if (datos.urlImagen.trim()) {
         nuevoProducto.urlImagen = datos.urlImagen.trim();
       }
 
-      await addDoc(collection(db, "productos"), nuevoProducto);
+      // Crear documento en Firestore
+      await addDoc(
+        collection(db, "productos"),
+        nuevoProducto
+      );
 
-      setMensaje("¡Producto agregado correctamente a EmiShop!");
-      setDatos(valoresIniciales);
+      setMensaje(
+        "¡Producto agregado correctamente a EmiShop!"
+      );
+
+      setDatos({ ...valoresIniciales });
+
     } catch (error) {
-      console.error("Error al guardar el producto:", error);
+      console.error(
+        "Error al guardar el producto:",
+        error
+      );
 
-      if (error.code === "permission-denied") {
-        setError("No tenés permisos para agregar productos.");
-      } else {
-        setError("No se pudo guardar el producto. Intentá nuevamente.");
-      }
+      setError(
+        error.code === "permission-denied"
+          ? "No tenés permisos para agregar productos."
+          : "No se pudo guardar el producto. Intentá nuevamente."
+      );
+
     } finally {
       setEnviando(false);
     }
   }
 
+  // Solamente el administrador puede utilizar el formulario
   if (!isAdmin) {
     return null;
   }
@@ -132,16 +160,26 @@ export default function FormularioProducto() {
   return (
     <section id="formulario" className="seccion">
       <h2>Agregar producto</h2>
-      <p>Completá los datos para publicar un nuevo producto.</p>
 
-      <form className="formulario" onSubmit={enviarFormulario}>
+      <p>
+        Completá los datos para publicar un nuevo producto.
+      </p>
+
+      <form
+        className="formulario"
+        onSubmit={enviarFormulario}
+      >
         <fieldset disabled={enviando}>
           <div className="campos-formulario">
+
+            {/* Nombre */}
             <label htmlFor="producto-nombre">
               Nombre
+
               <input
                 id="producto-nombre"
                 name="nombre"
+                type="text"
                 value={datos.nombre}
                 onChange={cambiarCampo}
                 placeholder="Ejemplo: Monitor"
@@ -149,8 +187,10 @@ export default function FormularioProducto() {
               />
             </label>
 
+            {/* Precio actual */}
             <label htmlFor="producto-precio">
-              Precio
+              Precio actual
+
               <input
                 id="producto-precio"
                 name="precio"
@@ -159,29 +199,34 @@ export default function FormularioProducto() {
                 step="0.01"
                 value={datos.precio}
                 onChange={cambiarCampo}
+                placeholder="Ejemplo: 240000"
                 required
               />
             </label>
 
+            {/* Precio anterior */}
             {datos.oferta && (
-  <label htmlFor="producto-precio-anterior">
-    Precio anterior
-    <input
-      id="producto-precio-anterior"
-      name="precioAnterior"
-      type="number"
-      min="0.01"
-      step="0.01"
-      value={datos.precioAnterior}
-      onChange={cambiarCampo}
-      placeholder="Ejemplo: 300000"
-      required
-    />
-  </label>
-)}
+              <label htmlFor="producto-precio-anterior">
+                Precio anterior
 
+                <input
+                  id="producto-precio-anterior"
+                  name="precioAnterior"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={datos.precioAnterior}
+                  onChange={cambiarCampo}
+                  placeholder="Ejemplo: 300000"
+                  required
+                />
+              </label>
+            )}
+
+            {/* Stock */}
             <label htmlFor="producto-stock">
               Stock
+
               <input
                 id="producto-stock"
                 name="stock"
@@ -190,12 +235,15 @@ export default function FormularioProducto() {
                 step="1"
                 value={datos.stock}
                 onChange={cambiarCampo}
+                placeholder="Cantidad disponible"
                 required
               />
             </label>
 
+            {/* Emoji */}
             <label htmlFor="producto-emoji">
               Emoji del producto
+
               <input
                 id="producto-emoji"
                 name="emoji"
@@ -204,8 +252,10 @@ export default function FormularioProducto() {
                 placeholder="📦"
               />
             </label>
+
           </div>
 
+          {/* Oferta */}
           <label htmlFor="producto-oferta">
             <input
               id="producto-oferta"
@@ -214,11 +264,14 @@ export default function FormularioProducto() {
               checked={datos.oferta}
               onChange={cambiarCampo}
             />
+
             Mostrar en productos en oferta
           </label>
 
+          {/* Imagen */}
           <label htmlFor="producto-imagen">
             URL de la imagen (opcional)
+
             <input
               id="producto-imagen"
               name="urlImagen"
@@ -230,25 +283,42 @@ export default function FormularioProducto() {
           </label>
 
           <p className="ayuda">
-            Podés ingresar una URL de internet o una ruta local dentro de public.
+            Podés ingresar una imagen de Internet o una ruta
+            local dentro de la carpeta public.
           </p>
 
-          <button className="boton" type="submit" disabled={enviando}>
-            {enviando ? "Guardando producto..." : "Agregar producto"}
+          {/* Botón */}
+          <button
+            className="boton"
+            type="submit"
+            disabled={enviando}
+          >
+            {enviando
+              ? "Guardando producto..."
+              : "Agregar producto"}
           </button>
+
         </fieldset>
 
+        {/* Mensajes */}
         {mensaje && (
-          <p className="mensaje-exito" role="status">
+          <p
+            className="mensaje-exito"
+            role="status"
+          >
             {mensaje}
           </p>
         )}
 
         {error && (
-          <p className="mensaje-error" role="alert">
+          <p
+            className="mensaje-error"
+            role="alert"
+          >
             {error}
           </p>
         )}
+
       </form>
     </section>
   );

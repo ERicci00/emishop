@@ -10,17 +10,33 @@ import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
 import { useCarrito } from "../context/CarritoContext";
 
+// Validar URL de imagen o ruta local
 function imagenValida(valor) {
   if (!valor.trim()) return true;
 
-  if (valor.startsWith("/")) return true;
+  if (valor.startsWith("/") && !valor.startsWith("//")) {
+    return true;
+  }
 
   try {
     const url = new URL(valor);
-    return url.protocol === "http:" || url.protocol === "https:";
+
+    return (
+      url.protocol === "http:" ||
+      url.protocol === "https:"
+    );
   } catch {
     return false;
   }
+}
+
+// Formatear precios en pesos argentinos
+function formatoPrecio(precio) {
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    maximumFractionDigits: 0,
+  }).format(precio);
 }
 
 export default function Item({ producto }) {
@@ -49,19 +65,22 @@ export default function Item({ producto }) {
     urlImagen: "",
   });
 
-  const precioFormateado = new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    maximumFractionDigits: 0,
-  }).format(producto.precio);
+  // Calcular precios y descuentos
+  const precioActual = Number(producto.precio);
+  const precioAnteriorProducto = Number(producto.precioAnterior);
 
-  function formatoPrecio(precio) {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    maximumFractionDigits: 0,
-  }).format(precio);
-}
+  const tieneOferta =
+    producto.oferta === true &&
+    Number.isFinite(precioAnteriorProducto) &&
+    precioAnteriorProducto > precioActual &&
+    precioActual > 0;
+
+  const porcentajeDescuento = tieneOferta
+    ? Math.round(
+        ((precioAnteriorProducto - precioActual) /
+          precioAnteriorProducto) * 100
+      )
+    : 0;
 
   function abrirEdicion() {
     setDatos({
@@ -97,6 +116,7 @@ export default function Item({ producto }) {
     }));
   }
 
+  // Editar producto
   async function guardarCambios(evento) {
     evento.preventDefault();
     setError("");
@@ -114,25 +134,30 @@ export default function Item({ producto }) {
       setError("El precio debe ser mayor que cero.");
       return;
     }
+
     if (datos.oferta) {
-  if (
-    !Number.isFinite(precioAnterior) ||
-    precioAnterior <= precio
-  ) {
-    setError(
-      "El precio anterior debe ser mayor que el precio actual."
-    );
-    return;
-  }
-}
+      if (
+        !Number.isFinite(precioAnterior) ||
+        precioAnterior <= precio
+      ) {
+        setError(
+          "El precio anterior debe ser mayor que el precio actual."
+        );
+        return;
+      }
+    }
 
     if (!Number.isInteger(stock) || stock < 0) {
-      setError("El stock debe ser un número entero mayor o igual a cero.");
+      setError(
+        "El stock debe ser un número entero mayor o igual a cero."
+      );
       return;
     }
 
     if (!imagenValida(datos.urlImagen)) {
-      setError("Ingresá una URL válida o una ruta local de imagen.");
+      setError(
+        "Ingresá una URL válida o una ruta local de imagen."
+      );
       return;
     }
 
@@ -154,6 +179,7 @@ export default function Item({ producto }) {
       setModal(null);
     } catch (error) {
       console.error("Error al editar producto:", error);
+
       setError(
         error.code === "permission-denied"
           ? "No tenés permisos para editar este producto."
@@ -164,6 +190,7 @@ export default function Item({ producto }) {
     }
   }
 
+  // Eliminar producto
   async function eliminarProducto() {
     setGuardando(true);
     setError("");
@@ -172,9 +199,11 @@ export default function Item({ producto }) {
       const referencia = doc(db, "productos", producto.id);
 
       await deleteDoc(referencia);
+
       setModal(null);
     } catch (error) {
       console.error("Error al eliminar producto:", error);
+
       setError("No se pudo eliminar el producto.");
     } finally {
       setGuardando(false);
@@ -200,43 +229,46 @@ export default function Item({ producto }) {
         <div className="producto-info">
           <h3>{producto.nombre}</h3>
 
-          {producto.oferta &&
-Number(producto.precioAnterior) > Number(producto.precio) ? (
-  <div className="precios-producto">
-    <span className="etiqueta-descuento">
-      -{Math.round(
-        ((Number(producto.precioAnterior) - Number(producto.precio)) /
-          Number(producto.precioAnterior)) * 100
-      )}% OFF
-    </span>
+          {/* Precios promocionales */}
+          {tieneOferta ? (
+            <div className="precios-producto">
+              <span className="etiqueta-descuento">
+                -{porcentajeDescuento}% OFF
+              </span>
 
-    <p className="precio-anterior">
-      {formatoPrecio(producto.precioAnterior)}
-    </p>
+              <p className="precio-anterior">
+                {formatoPrecio(precioAnteriorProducto)}
+              </p>
 
-    <p className="precio precio-oferta">
-      {precioFormateado}
-    </p>
-  </div>
-) : (
-  <p className="precio">{precioFormateado}</p>
-)}
+              <p className="precio precio-oferta">
+                {formatoPrecio(precioActual)}
+              </p>
+            </div>
+          ) : (
+            <p className="precio">
+              {formatoPrecio(precioActual)}
+            </p>
+          )}
 
           <p>Stock disponible: {producto.stock}</p>
 
+          {/* Carrito */}
           <button
             type="button"
             className="boton"
             onClick={agregarAlCarrito}
             disabled={!puedeAgregar}
           >
-            {puedeAgregar ? "Agregar al carrito" : "Sin stock disponible"}
+            {puedeAgregar
+              ? "Agregar al carrito"
+              : "Sin stock disponible"}
           </button>
 
           {mensajeCarrito && (
             <p role="status">{mensajeCarrito}</p>
           )}
 
+          {/* Acciones exclusivas del administrador */}
           {isAdmin && (
             <div className="acciones-producto">
               <button
@@ -262,11 +294,15 @@ Number(producto.precioAnterior) > Number(producto.precio) ? (
         </div>
       </article>
 
+      {/* Modal de administración */}
       {modal && (
         <div
           className="modal-overlay"
           onClick={(evento) => {
-            if (evento.target === evento.currentTarget && !guardando) {
+            if (
+              evento.target === evento.currentTarget &&
+              !guardando
+            ) {
               setModal(null);
             }
           }}
@@ -293,7 +329,7 @@ Number(producto.precioAnterior) > Number(producto.precio) ? (
                   </label>
 
                   <label>
-                    Precio
+                    Precio actual
                     <input
                       name="precio"
                       type="number"
@@ -306,19 +342,19 @@ Number(producto.precioAnterior) > Number(producto.precio) ? (
                   </label>
 
                   {datos.oferta && (
-                  <label>
-                    Precio anterior
-                  <input
-                    name="precioAnterior"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={datos.precioAnterior}
-                    onChange={cambiarCampo}
-                    required
-                  />
-                  </label>
-)}
+                    <label>
+                      Precio anterior
+                      <input
+                        name="precioAnterior"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={datos.precioAnterior}
+                        onChange={cambiarCampo}
+                        required
+                      />
+                    </label>
+                  )}
 
                   <label>
                     Stock
@@ -384,7 +420,9 @@ Number(producto.precioAnterior) > Number(producto.precio) ? (
                       className="boton"
                       disabled={guardando}
                     >
-                      {guardando ? "Guardando..." : "Guardar cambios"}
+                      {guardando
+                        ? "Guardando..."
+                        : "Guardar cambios"}
                     </button>
                   </div>
                 </form>
@@ -422,7 +460,9 @@ Number(producto.precioAnterior) > Number(producto.precio) ? (
                     onClick={eliminarProducto}
                     disabled={guardando}
                   >
-                    {guardando ? "Eliminando..." : "Sí, eliminar"}
+                    {guardando
+                      ? "Eliminando..."
+                      : "Sí, eliminar"}
                   </button>
                 </div>
               </>
