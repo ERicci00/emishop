@@ -20,6 +20,34 @@ export default function ItemListContainer({ soloOfertas = false }) {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
+  const [enLinea, setEnLinea] = useState(
+    typeof navigator === "undefined" ? true : navigator.onLine
+  );
+
+  // Detectar cuando se pierde o recupera la conexión.
+  useEffect(() => {
+    function manejarDesconexion() {
+      setEnLinea(false);
+      setProductos([]);
+      setCargando(false);
+    }
+
+    function manejarConexion() {
+      setEnLinea(true);
+      setError("");
+      setCargando(true);
+    }
+
+    window.addEventListener("offline", manejarDesconexion);
+    window.addEventListener("online", manejarConexion);
+
+    return () => {
+      window.removeEventListener("offline", manejarDesconexion);
+      window.removeEventListener("online", manejarConexion);
+    };
+  }, []);
+
+  // Obtener productos desde Firestore.
   useEffect(() => {
     setProductos([]);
     setCargando(true);
@@ -34,6 +62,8 @@ export default function ItemListContainer({ soloOfertas = false }) {
     const cancelarSuscripcion = onSnapshot(
       consulta,
       (snapshot) => {
+        if (!navigator.onLine) return;
+
         const productosFirebase = snapshot.docs.map((documento) => ({
           id: documento.id,
           ...documento.data(),
@@ -81,6 +111,10 @@ export default function ItemListContainer({ soloOfertas = false }) {
     setPagina(1);
   }
 
+  const mensajeError = !enLinea
+    ? "No hay conexión a Internet. Verificá tu conexión e intentá nuevamente."
+    : error;
+
   return (
     <section id="productos" className="seccion">
       <h2>
@@ -93,7 +127,7 @@ export default function ItemListContainer({ soloOfertas = false }) {
           : "Explorá nuestro catálogo completo."}
       </p>
 
-      {!cargando && !error && (
+      {!cargando && !mensajeError && (
         <div className="busqueda-productos">
           <label htmlFor="buscar-producto">
             Buscar productos
@@ -115,13 +149,13 @@ export default function ItemListContainer({ soloOfertas = false }) {
         </p>
       )}
 
-      {error && (
+      {mensajeError && (
         <p role="alert" className="mensaje-error">
-          {error}
+          {mensajeError}
         </p>
       )}
 
-      {!cargando && !error && productosFiltrados.length === 0 && (
+      {!cargando && !mensajeError && productosFiltrados.length === 0 && (
         <p>
           {soloOfertas
             ? "Actualmente no hay productos en oferta."
@@ -131,7 +165,7 @@ export default function ItemListContainer({ soloOfertas = false }) {
         </p>
       )}
 
-      {!cargando && !error && productosFiltrados.length > 0 && (
+      {!cargando && !mensajeError && productosFiltrados.length > 0 && (
         <>
           <div className="catalogo">
             {productosVisibles.map((producto) => (
