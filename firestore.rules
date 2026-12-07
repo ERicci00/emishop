@@ -4,28 +4,31 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Identificar al administrador de EmiShop
     function esAdministrador() {
       return request.auth != null
         && request.auth.uid == "F1ZiHVmX8whPbccsbEjXT6hDjRI3";
     }
 
-    // Productos
     match /productos/{productoId} {
-      // Cualquier visitante puede consultar el catálogo
       allow read: if true;
-
-      // Solamente el administrador puede modificar productos
       allow create, update, delete: if esAdministrador();
     }
 
-    // Perfiles de usuarios
     match /usuarios/{usuarioId} {
-      // Cada persona administra únicamente su propio perfil
       allow create, read, update: if request.auth != null
         && request.auth.uid == usuarioId;
-
       allow delete: if false;
+    }
+
+    match /cupones/{cuponId} {
+      allow read: if true;
+      allow create, delete: if esAdministrador();
+      allow update: if false;
+    }
+
+    match /equipo/{personaId} {
+      allow read: if true;
+      allow create, update, delete: if esAdministrador();
     }
   }
 }
