@@ -10,7 +10,6 @@ import { Helmet } from "react-helmet-async";
 
 import Layout from "./components/Layout";
 import ItemListContainer from "./pages/ItemListContainer";
-import FormularioProducto from "./components/FormularioProducto";
 import Login from "./pages/Login";
 import Registro from "./pages/Registro";
 import Carrito from "./pages/Carrito";
@@ -18,6 +17,7 @@ import Perfil from "./pages/Perfil";
 import { useAuth } from "./context/AuthContext";
 import GestionCupones from "./pages/GestionCupones";
 import Productos from "./pages/Productos";
+import GestionProductos from "./pages/GestionProductos";
 
 import "./App.css";
 
@@ -48,7 +48,6 @@ function Inicio() {
       </section>
 
       <ItemListContainer soloOfertas />
-      <FormularioProducto />
     </Layout>
   );
 }
@@ -134,6 +133,14 @@ export default function App() {
           }
         />
 
+        <Route
+          path="/admin/productos"
+          element={
+            <RutaAdmin>
+              <GestionProductos />
+            </RutaAdmin>
+          }
+        />
         <Route
           path="*"
           element={<Navigate to="/" replace />}

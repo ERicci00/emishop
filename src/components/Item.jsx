@@ -42,6 +42,7 @@ export default function Item({ producto }) {
   const [datos, setDatos] = useState({
     nombre: "",
     precio: "",
+    precioAnterior: "",
     stock: "",
     emoji: "📦",
     oferta: false,
@@ -54,10 +55,19 @@ export default function Item({ producto }) {
     maximumFractionDigits: 0,
   }).format(producto.precio);
 
+  function formatoPrecio(precio) {
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    maximumFractionDigits: 0,
+  }).format(precio);
+}
+
   function abrirEdicion() {
     setDatos({
       nombre: producto.nombre || "",
       precio: String(producto.precio ?? ""),
+      precioAnterior: String(producto.precioAnterior ?? ""),
       stock: String(producto.stock ?? ""),
       emoji: producto.emoji || "📦",
       oferta: producto.oferta === true,
@@ -92,6 +102,7 @@ export default function Item({ producto }) {
     setError("");
 
     const precio = Number(datos.precio);
+    const precioAnterior = Number(datos.precioAnterior);
     const stock = Number(datos.stock);
 
     if (!datos.nombre.trim()) {
@@ -103,6 +114,17 @@ export default function Item({ producto }) {
       setError("El precio debe ser mayor que cero.");
       return;
     }
+    if (datos.oferta) {
+  if (
+    !Number.isFinite(precioAnterior) ||
+    precioAnterior <= precio
+  ) {
+    setError(
+      "El precio anterior debe ser mayor que el precio actual."
+    );
+    return;
+  }
+}
 
     if (!Number.isInteger(stock) || stock < 0) {
       setError("El stock debe ser un número entero mayor o igual a cero.");
@@ -122,6 +144,7 @@ export default function Item({ producto }) {
       await updateDoc(referencia, {
         nombre: datos.nombre.trim(),
         precio,
+        precioAnterior: datos.oferta ? precioAnterior : null,
         stock,
         emoji: datos.emoji.trim() || "📦",
         oferta: datos.oferta,
@@ -177,7 +200,27 @@ export default function Item({ producto }) {
         <div className="producto-info">
           <h3>{producto.nombre}</h3>
 
-          <p className="precio">{precioFormateado}</p>
+          {producto.oferta &&
+Number(producto.precioAnterior) > Number(producto.precio) ? (
+  <div className="precios-producto">
+    <span className="etiqueta-descuento">
+      -{Math.round(
+        ((Number(producto.precioAnterior) - Number(producto.precio)) /
+          Number(producto.precioAnterior)) * 100
+      )}% OFF
+    </span>
+
+    <p className="precio-anterior">
+      {formatoPrecio(producto.precioAnterior)}
+    </p>
+
+    <p className="precio precio-oferta">
+      {precioFormateado}
+    </p>
+  </div>
+) : (
+  <p className="precio">{precioFormateado}</p>
+)}
 
           <p>Stock disponible: {producto.stock}</p>
 
@@ -261,6 +304,21 @@ export default function Item({ producto }) {
                       required
                     />
                   </label>
+
+                  {datos.oferta && (
+                  <label>
+                    Precio anterior
+                  <input
+                    name="precioAnterior"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={datos.precioAnterior}
+                    onChange={cambiarCampo}
+                    required
+                  />
+                  </label>
+)}
 
                   <label>
                     Stock

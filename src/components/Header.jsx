@@ -101,10 +101,10 @@ return (
         </Link>
 
         {isAdmin && (
-        <a href="/#formulario">
+        <Link to="/admin/productos">
         <FiPlusCircle aria-hidden="true" />
-        Agregar producto
-        </a>
+        Administrar productos
+        </Link>
         )}
         
         {isAdmin && (

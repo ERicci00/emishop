@@ -12,6 +12,7 @@ import { useAuth } from "../context/AuthContext";
 const valoresIniciales = {
   nombre: "",
   precio: "",
+  precioAnterior: "",
   stock: "",
   emoji: "📦",
   oferta: false,
@@ -55,6 +56,7 @@ export default function FormularioProducto() {
     setError("");
 
     const precio = Number(datos.precio);
+    const precioAnterior = Number(datos.precioAnterior);
     const stock = Number(datos.stock);
 
     if (!datos.nombre.trim()) {
@@ -66,6 +68,18 @@ export default function FormularioProducto() {
       setError("El precio debe ser mayor que cero.");
       return;
     }
+
+    if (datos.oferta) {
+  if (
+    !Number.isFinite(precioAnterior) ||
+    precioAnterior <= precio
+  ) {
+    setError(
+      "El precio anterior debe ser mayor que el precio actual."
+    );
+    return;
+  }
+}
 
     if (!Number.isInteger(stock) || stock < 0) {
       setError("El stock debe ser un número entero mayor o igual a cero.");
@@ -83,6 +97,7 @@ export default function FormularioProducto() {
       const nuevoProducto = {
         nombre: datos.nombre.trim(),
         precio,
+        precioAnterior: datos.oferta ? precioAnterior : null,
         stock,
         emoji: datos.emoji.trim() || "📦",
         oferta: datos.oferta,
@@ -147,6 +162,23 @@ export default function FormularioProducto() {
                 required
               />
             </label>
+
+            {datos.oferta && (
+  <label htmlFor="producto-precio-anterior">
+    Precio anterior
+    <input
+      id="producto-precio-anterior"
+      name="precioAnterior"
+      type="number"
+      min="0.01"
+      step="0.01"
+      value={datos.precioAnterior}
+      onChange={cambiarCampo}
+      placeholder="Ejemplo: 300000"
+      required
+    />
+  </label>
+)}
 
             <label htmlFor="producto-stock">
               Stock
