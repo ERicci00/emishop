@@ -602,3 +602,143 @@
     width: 100%;
   }
 }
+
+
+.cupon-carrito {
+  margin-top: 30px;
+  padding: 22px;
+  background: #f5f7fa;
+  border-radius: 12px;
+}
+
+.cupon-carrito h2 {
+  margin-bottom: 16px;
+}
+
+.campo-cupon {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.campo-cupon input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.cupon-aplicado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 15px;
+  background: white;
+  border-radius: 8px;
+}
+
+.cupon-aplicado p {
+  margin: 5px 0 0;
+}
+
+.descuento-cupon {
+  color: #15803d;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .campo-cupon {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .campo-cupon button {
+    width: 100%;
+  }
+
+  .cupon-aplicado {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+
+.precios-producto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin: 10px 0;
+}
+
+.precio-anterior {
+  color: #888;
+  font-size: 0.95rem;
+  text-decoration: line-through;
+  margin: 0;
+}
+
+.precio-oferta {
+  color: #15803d;
+  font-size: 1.4rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.etiqueta-descuento {
+  display: inline-block;
+  background: #dc2626;
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 5px;
+  margin-bottom: 5px;
+}
+
+
+/* Corrección de imágenes en las tarjetas de productos */
+
+.tarjeta-producto {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.producto-visual {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 220px;
+  min-height: 220px;
+  flex-shrink: 0;
+  overflow: hidden;
+  margin-bottom: 15px;
+}
+
+.producto-visual img {
+  position: static !important;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.producto-info {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+
+.producto-info h3 {
+  position: static;
+  margin-top: 0;
+  margin-bottom: 10px;
+}
